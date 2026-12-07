@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="AlisverisAsistani.Business/AlisverisAsistani.Business.csproj" />
+  <Project Path="AlisverisAsistani.DataAccess/AlisverisAsistani.DataAccess.csproj" />
+  <Project Path="AlisverisAsistani.Entities/AlisverisAsistani.Entities.csproj" />
+  <Project Path="AlisverisAsistani.UI/AlisverisAsistani.UI.csproj" />
+</Solution>
