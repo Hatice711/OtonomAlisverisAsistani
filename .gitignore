@@ -424,3 +424,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Bağlantı dizesi (föy kuralı: repoya yüklenmez)
+appsettings.json
