@@ -1,16 +1,32 @@
+using AlisverisAsistani.DataAccess.Context;
+using AlisverisAsistani.DataAccess.Seed;
+using Microsoft.EntityFrameworkCore;
+
 namespace AlisverisAsistani.UI
 {
     internal static class Program
     {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
         [STAThread]
         static void Main()
         {
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
+
+            try
+            {
+                using var db = new AppDbContext();
+                db.Database.Migrate();          // Eksik tablo varsa oluşturur
+                VeriTohumlayici.Doldur(db);     // Veritabanı boşsa örnek verileri ekler
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Veritabanına bağlanılamadı.\n\n" + ex.Message,
+                    "Bağlantı Hatası",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return;
+            }
+
             Application.Run(new Form1());
         }
     }
