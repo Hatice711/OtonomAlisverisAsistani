@@ -8,7 +8,7 @@ public class OllamaServisi : IYapayZekaServisi
     private static readonly HttpClient _http = new()
     {
         BaseAddress = new Uri("http://localhost:11434"),
-        Timeout = TimeSpan.FromMinutes(3)
+        Timeout = TimeSpan.FromMinutes(5)
     };
 
     private readonly string _model;
@@ -27,7 +27,13 @@ public class OllamaServisi : IYapayZekaServisi
             model = _model,
             stream = false,
             format = "json",                     // cevabı JSON olarak iste
-            options = new { temperature = 0.2 }, // düşük = daha tutarlı cevap
+            keep_alive = "30m",                  // model 30 dakika hafızada kalsın
+            options = new
+            {
+                temperature = 0.2,               // düşük = daha tutarlı cevap
+                num_predict = 600,               // en fazla 600 parça yaz, takılı kalmasın
+                num_ctx = 4096                   // uzun ürün listesinin tamamını okuyabilsin
+            },
             messages = new[]
             {
                 new { role = "system", content = sistemMesaji },

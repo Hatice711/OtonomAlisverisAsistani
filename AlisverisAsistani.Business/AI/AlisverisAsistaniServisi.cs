@@ -31,9 +31,21 @@ public class AlisverisAsistaniServisi
                                   .Where(u => teklifler.Any(t => t.UrunId == u.Id))
                                   .ToList();
 
-        string katalog = string.Join("\n", urunler.Select(u =>
-            $"{u.Id} | {u.Ad} | {u.Marka} | {u.Kategori!.Ad} | puan {u.Puan:0.0} | " +
-            $"en düşük {teklifler.Where(t => t.UrunId == u.Id).Min(t => t.Fiyat):N2} TL"));
+        // 1. AŞAMA: Yapay zekaya önce sadece hangi reyonlara gideceğini sor (kısa ve kolay soru)
+        var reyonlar = urunler.Select(u => u.Kategori!.Ad).Distinct().ToList();
+        var secilenReyonlar = await ReyonlariSecAsync(istek, reyonlar, iptal);
+
+        // Sadece seçilen reyonlardaki ürünler 2. aşamaya gider; reyon seçilemezse hepsi gider
+        var adayUrunler = urunler.Where(u => secilenReyonlar.Contains(u.Kategori!.Ad)).ToList();
+        if (adayUrunler.Count == 0)
+            adayUrunler = urunler;
+
+        // Ürünleri kategori başlıklarıyla grupla (markette reyonlar gibi)
+        string katalog = string.Join("\n\n", adayUrunler
+            .GroupBy(u => u.Kategori!.Ad)
+            .Select(reyon => $"[{reyon.Key}]\n" + string.Join("\n", reyon.Select(u =>
+                $"{u.Id} | {u.Ad} | {u.Marka} | puan {u.Puan:0.0} | " +
+                $"en düşük {teklifler.Where(t => t.UrunId == u.Id).Min(t => t.Fiyat):N2} TL"))));
 
         var tercihler = new Repository<KullaniciTercih>().GetirHepsi(t => t.KullaniciId == kullaniciId);
         string favoriler = TercihleriYaz(tercihler, TercihTuru.FavoriMarka);
@@ -46,6 +58,8 @@ public class AlisverisAsistaniServisi
             AŞAĞIDAKİ ÜRÜN LİSTESİNDEN ürün seçersin.
 
             KURALLAR:
+            - Sadece kullanıcının isteğiyle gerçekten ilgili ürünleri seç.
+            - En fazla 8 farklı ürün seç.
             - Sadece listedeki ürünlerin id değerlerini kullan. Listede olmayan ürün uydurma.
             - Her ürün için mantıklı bir adet belirle (genelde 1, en fazla 5).
             - Kullanıcı bir tutar söylerse (ör. "300 TL ile") bu tutarı "butce" alanına sayı olarak yaz. Söylemezse null yaz.
@@ -59,7 +73,7 @@ public class AlisverisAsistaniServisi
             SADECE şu JSON formatında cevap ver:
             {"urunler":[{"id":1,"adet":1}],"butce":300,"aciklama":"..."}
 
-            ÜRÜN LİSTESİ (id | ad | marka | kategori | puan | en düşük fiyat):
+            ÜRÜN LİSTESİ - reyonlara göre (id | ad | marka | puan | en düşük fiyat):
             {{katalog}}
             """;
 
@@ -67,8 +81,12 @@ public class AlisverisAsistaniServisi
         string cevapJson = await _yapayZeka.SorAsync(sistemMesaji, istek, iptal);
 
         // 4) Cevabı oku ve kontrol et
-        var gecerliIdler = urunler.Select(u => u.Id).ToHashSet();
+        var gecerliIdler = adayUrunler.Select(u => u.Id).ToHashSet();
         var (istenenler, istenenButce, aciklama) = CevabiCoz(cevapJson, gecerliIdler);
+
+        // Yapay zeka kurala uymayıp çok fazla ürün seçerse ilk 8'ini al
+        if (istenenler.Count > 8)
+            istenenler = istenenler.Take(8).ToDictionary(x => x.Key, x => x.Value);
 
         if (istenenler.Count == 0)
             throw new YapayZekaException("Asistan isteğinize uygun ürün bulamadı. İsteğinizi farklı şekilde yazmayı deneyin.");
@@ -114,6 +132,45 @@ public class AlisverisAsistaniServisi
         });
 
         return new AsistanSonucu(aciklama, secimler, cikarilanlar, bulunamayanlar, butce);
+    }
+
+    // 1. aşama: isteğin hangi reyonlarla ilgili olduğunu yapay zekaya sorar
+    private async Task<List<string>> ReyonlariSecAsync(string istek, List<string> reyonlar, CancellationToken iptal)
+    {
+        string sistemMesaji = $$"""
+            Sen bir market asistanısın. Kullanıcının isteği marketin hangi reyonlarıyla ilgili?
+            Reyonlar: {{string.Join(", ", reyonlar)}}
+
+            Sadece gerçekten ilgili reyonları seç (genelde 1-3 tane).
+            Örnekler:
+            "kahvaltılık al" -> ["Kahvaltılık", "Süt Ürünleri"]
+            "temizlik malzemesi lazım" -> ["Temizlik"]
+            "akşama makarna yapacağım" -> ["Temel Gıda"]
+            "film gecesi için bir şeyler" -> ["Atıştırmalık", "İçecek"]
+
+            SADECE şu JSON formatında cevap ver: {"reyonlar":["..."]}
+            """;
+
+        string cevapJson = await _yapayZeka.SorAsync(sistemMesaji, istek, iptal);
+
+        try
+        {
+            using var belge = JsonDocument.Parse(cevapJson);
+            if (belge.RootElement.TryGetProperty("reyonlar", out var liste) && liste.ValueKind == JsonValueKind.Array)
+            {
+                return liste.EnumerateArray()
+                            .Where(e => e.ValueKind == JsonValueKind.String)
+                            .Select(e => e.GetString()!)
+                            .Where(reyonlar.Contains)   // uydurma reyonları at
+                            .ToList();
+            }
+        }
+        catch (JsonException)
+        {
+            // Cevap okunamazsa boş liste döner, 2. aşamaya tüm ürünler gider
+        }
+
+        return new List<string>();
     }
 
     private static string TercihleriYaz(List<KullaniciTercih> tercihler, TercihTuru tur)

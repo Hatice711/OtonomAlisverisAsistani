@@ -1,3 +1,4 @@
+using AlisverisAsistani.Business.AI;
 using AlisverisAsistani.Business.Exceptions;
 using AlisverisAsistani.Business.Payments;
 using AlisverisAsistani.Business.Services;
@@ -19,6 +20,12 @@ namespace AlisverisAsistani.UI
             ReadOnly = true
         };
 
+        private readonly TextBox _istekKutusu = new()
+        {
+            Width = 320,
+            Text = "300 TL ile kahvaltılık alışveriş yap"
+        };
+
         private readonly UrunServisi _urunServisi = new();
         private readonly SepetServisi _sepetServisi = new();
         private readonly SiparisServisi _siparisServisi = new();
@@ -31,12 +38,17 @@ namespace AlisverisAsistani.UI
             Width = 1000;
             Height = 650;
 
-            var panel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 45, Padding = new Padding(5) };
+            var panel = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 80, Padding = new Padding(5) };
             panel.Controls.Add(Buton("1) Ürünler", UrunleriListele));
             panel.Controls.Add(Buton("2) En ucuz sepet", () => KahvaltiSepeti(new EnUcuzMagazaStratejisi())));
             panel.Controls.Add(Buton("3) Tek mağaza sepet", () => KahvaltiSepeti(new TekMagazaStratejisi())));
             panel.Controls.Add(Buton("4) Sipariş ver (kapıda)", SiparisVer));
             panel.Controls.Add(Buton("5) Bütçe testi", ButceTesti));
+
+            panel.Controls.Add(_istekKutusu);
+            var asistanButonu = new Button { Text = "6) Asistana sor", AutoSize = true };
+            asistanButonu.Click += async (_, _) => await AsistanaSor(asistanButonu);
+            panel.Controls.Add(asistanButonu);
 
             Controls.Add(_log);
             Controls.Add(panel);
@@ -139,6 +151,44 @@ namespace AlisverisAsistani.UI
 
             _sepetServisi.ButceKontrol(_kullaniciId, sepet.ToplamTutar);   // burada hata fırlatmalı
             Yaz("Bütçe yetti (bu beklenmiyordu!)");
+        }
+
+        private async Task AsistanaSor(Button buton)
+        {
+            buton.Enabled = false;   // cevap gelene kadar tekrar basılmasın
+            Yaz($"Asistana soruluyor: \"{_istekKutusu.Text}\" (biraz sürebilir...)");
+
+            try
+            {
+                var asistan = new AlisverisAsistaniServisi(new OllamaServisi());
+                var sonuc = await asistan.SepetOlusturAsync(_kullaniciId, _istekKutusu.Text, new EnUcuzMagazaStratejisi());
+
+                Yaz($"Asistan: {sonuc.Aciklama}");
+                foreach (var secim in sonuc.Secimler)
+                {
+                    Yaz($"{secim.MagazaUrun.Urun!.Ad,-26} {secim.MagazaUrun.Magaza!.Ad,-12} " +
+                        $"{secim.Adet} x {secim.MagazaUrun.Fiyat,7:N2} = {secim.AraToplam,8:N2} TL");
+                }
+                Yaz($"TOPLAM: {sonuc.Toplam:N2} TL / Bütçe: {sonuc.Butce:N2} TL");
+
+                if (sonuc.Cikarilanlar.Any())
+                    Yaz($"Bütçeye sığmadığı için çıkarılanlar: {string.Join(", ", sonuc.Cikarilanlar)}");
+                if (sonuc.Bulunamayanlar.Any())
+                    Yaz($"Stokta bulunamayanlar: {string.Join(", ", sonuc.Bulunamayanlar)}");
+            }
+            catch (YapayZekaException ex)
+            {
+                Yaz($"[ASİSTAN] {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                Yaz($"[HATA] {ex.Message}");
+            }
+            finally
+            {
+                buton.Enabled = true;
+                Yaz("");
+            }
         }
     }
 }
