@@ -1,5 +1,6 @@
-using AlisverisAsistani.DataAccess.Context;
+﻿using AlisverisAsistani.DataAccess.Context;
 using AlisverisAsistani.DataAccess.Seed;
+using DevExpress.LookAndFeel;
 using Microsoft.EntityFrameworkCore;
 
 namespace AlisverisAsistani.UI
@@ -10,6 +11,9 @@ namespace AlisverisAsistani.UI
         static void Main()
         {
             ApplicationConfiguration.Initialize();
+
+            // DevExpress'in modern Windows 11 görünümü
+            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
 
             try
             {
@@ -27,7 +31,7 @@ namespace AlisverisAsistani.UI
                 return;
             }
 
-            Application.Run(new Form1());
+            Application.Run(new AnaForm());
         }
     }
 }

@@ -59,6 +59,7 @@ public class AlisverisAsistaniServisi
 
             KURALLAR:
             - Sadece kullanıcının isteğiyle gerçekten ilgili ürünleri seç.
+            - Bütçeyi dengeli kullan: tek pahalı ürün yerine isteğe uygun 4 ile 8 arası farklı ürün seç.
             - En fazla 8 farklı ürün seç.
             - Sadece listedeki ürünlerin id değerlerini kullan. Listede olmayan ürün uydurma.
             - Her ürün için mantıklı bir adet belirle (genelde 1, en fazla 5).

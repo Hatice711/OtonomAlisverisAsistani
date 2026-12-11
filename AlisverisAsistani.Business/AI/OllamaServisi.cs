@@ -13,7 +13,7 @@ public class OllamaServisi : IYapayZekaServisi
 
     private readonly string _model;
 
-    public OllamaServisi(string model = "qwen2.5:3b")
+    public OllamaServisi(string model = "qwen2.5:7b")
     {
         _model = model;
     }
