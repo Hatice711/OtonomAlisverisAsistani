@@ -57,15 +57,15 @@ namespace AlisverisAsistani.UI
             var alisveris = SayfaEkle("Alışveriş");
             var grupAlisveris = GrupEkle(alisveris, "Alışveriş");
             ButonEkle(grupAlisveris, "Asistan", "Find", () => EkranAc("Asistan", () => YapimAsamasinda("Asistan")));
-            ButonEkle(grupAlisveris, "Sepetim", "BOOrder", () => EkranAc("Sepetim", () => YapimAsamasinda("Sepetim")));
-            ButonEkle(grupAlisveris, "Siparişlerim", "BOSale", () => EkranAc("Siparişlerim", () => YapimAsamasinda("Siparişlerim")));
+            ButonEkle(grupAlisveris, "Sepetim", "BO_Order", () => EkranAc("Sepetim", () => YapimAsamasinda("Sepetim")));
+            ButonEkle(grupAlisveris, "Siparişlerim", "BO_Sale", () => EkranAc("Siparişlerim", () => YapimAsamasinda("Siparişlerim")));
 
             // 2. sekme: Katalog (yönetim ekranları)
             var katalog = SayfaEkle("Katalog");
             var grupKatalog = GrupEkle(katalog, "Katalog Yönetimi");
-            ButonEkle(grupKatalog, "Ürünler", "BOProduct", () => EkranAc("Ürünler", () => new Ekranlar.UrunlerEkrani()));
-            ButonEkle(grupKatalog, "Kategoriler", "BOFolder", () => EkranAc("Kategoriler", () => YapimAsamasinda("Kategoriler")));
-            ButonEkle(grupKatalog, "Mağazalar", "BOCustomer", () => EkranAc("Mağazalar", () => YapimAsamasinda("Mağazalar")));
+            ButonEkle(grupKatalog, "Ürünler", "BO_Product", () => EkranAc("Ürünler", () => new Ekranlar.UrunlerEkrani()));
+            ButonEkle(grupKatalog, "Kategoriler", "BO_Category", () => EkranAc("Kategoriler", () => new Ekranlar.KategorilerEkrani()));
+            ButonEkle(grupKatalog, "Mağazalar", "BO_Address", () => EkranAc("Mağazalar", () => new Ekranlar.MagazalarEkrani()));
 
             // 3. sekme: Raporlar
             var raporlar = SayfaEkle("Raporlar");
