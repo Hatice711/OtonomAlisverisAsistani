@@ -25,6 +25,14 @@ public class UrunServisi : BaseServis<Urun>
     protected override string SilmeEngeliMesaji
         => "Bu ürün mağazalarda satışta olduğu için silinemez. Önce mağaza fiyatlarını kaldırın.";
 
+    // Mağazalarda satışta olan ürün tamamen silinemez; onun yerine pasife alınır
+    public void SatistanKaldir(int urunId)
+    {
+        var urun = Repo.GetirIdIle(urunId) ?? throw new IsKuraliException("Ürün bulunamadı.");
+        urun.Aktif = false;
+        Repo.Guncelle(urun);
+    }
+
     // ---- Mağaza fiyatları ----
 
     // Bir ürünün tüm mağazalardaki fiyatları (ucuzdan pahalıya)

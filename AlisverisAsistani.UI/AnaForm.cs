@@ -1,4 +1,4 @@
-using AlisverisAsistani.Business.Services;
+﻿using AlisverisAsistani.Business.Services;
 using AlisverisAsistani.DataAccess.Concrete;
 using AlisverisAsistani.Entities;
 using DevExpress.Utils;
@@ -63,7 +63,7 @@ namespace AlisverisAsistani.UI
             // 2. sekme: Katalog (yönetim ekranları)
             var katalog = SayfaEkle("Katalog");
             var grupKatalog = GrupEkle(katalog, "Katalog Yönetimi");
-            ButonEkle(grupKatalog, "Ürünler", "BOProduct", () => EkranAc("Ürünler", () => YapimAsamasinda("Ürünler")));
+            ButonEkle(grupKatalog, "Ürünler", "BOProduct", () => EkranAc("Ürünler", () => new Ekranlar.UrunlerEkrani()));
             ButonEkle(grupKatalog, "Kategoriler", "BOFolder", () => EkranAc("Kategoriler", () => YapimAsamasinda("Kategoriler")));
             ButonEkle(grupKatalog, "Mağazalar", "BOCustomer", () => EkranAc("Mağazalar", () => YapimAsamasinda("Mağazalar")));
 
