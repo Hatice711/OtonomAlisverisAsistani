@@ -74,11 +74,6 @@ namespace AlisverisAsistani.UI
             var raporlar = SayfaEkle("Raporlar");
             var grupRapor = GrupEkle(raporlar, "Raporlar");
             ButonEkle(grupRapor, "Harcama Raporu", "Chart", RaporuAc);
-
-            // 4. sekme: Geliştirici (sunumdan önce kaldırılabilir)
-            var gelistirici = SayfaEkle("Geliştirici");
-            var grupTest = GrupEkle(gelistirici, "Test");
-            ButonEkle(grupTest, "Test Ekranı", "Bug", () => new Form1().Show());
         }
 
         private RibbonPage SayfaEkle(string baslik)
@@ -154,21 +149,6 @@ namespace AlisverisAsistani.UI
 
             Text = $"Otonom Alışveriş Asistanı - {baslik}";
             DurumCubugunuGuncelle();
-        }
-
-        // Henüz yapılmamış ekranlar için geçici yazı
-        private static Control YapimAsamasinda(string baslik)
-        {
-            var yazi = new LabelControl
-            {
-                Text = $"{baslik} ekranı yakında burada olacak",
-                AutoSizeMode = LabelAutoSizeMode.None,
-                Dock = DockStyle.Fill
-            };
-            yazi.Appearance.Font = new Font("Segoe UI", 16);
-            yazi.Appearance.TextOptions.HAlignment = HorzAlignment.Center;
-            yazi.Appearance.TextOptions.VAlignment = VertAlignment.Center;
-            return yazi;
         }
     }
 }

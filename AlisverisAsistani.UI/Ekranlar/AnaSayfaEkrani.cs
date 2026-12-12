@@ -36,7 +36,7 @@ public class AnaSayfaEkrani : XtraUserControl
         // ---- Hızlı soru kutusu ----
         duzen.Controls.Add(Yazi("Bugün ne almak istersin?", 13, FontStyle.Bold, Color.FromArgb(55, 65, 81), 40));
 
-        _hizliSoru.Properties.NullValuePrompt = "Örnek: 300 TL ile kahvaltılık alışveriş yap";
+        _hizliSoru.Properties.NullValuePrompt = "Örnek: 500 TL ile kahvaltılık alışveriş yap";
         _hizliSoru.Properties.Appearance.Font = new Font("Segoe UI", 12);
         _hizliSoru.Size = new Size(620, 36);
         _hizliSoru.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) AsistanaGonder(); };

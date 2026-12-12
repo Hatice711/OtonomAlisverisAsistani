@@ -28,11 +28,11 @@ public static class VeriTohumlayici
         // Mağazaların genel fiyat seviyesi (1.00 = ortalama)
         var magazaCarpanlari = new Dictionary<string, decimal>
         {
-            ["A101"] = 0.97m,
-            ["BİM"] = 0.95m,
-            ["Migros"] = 1.08m,
-            ["ŞOK"] = 0.98m,
-            ["CarrefourSA"] = 1.04m
+            ["A101"] = 0.98m,
+            ["BİM"] = 0.97m,
+            ["Migros"] = 1.04m,
+            ["ŞOK"] = 0.99m,
+            ["CarrefourSA"] = 1.01m
         };
 
         // ---------- Kategoriler ----------
@@ -126,7 +126,7 @@ public static class VeriTohumlayici
                     continue;
 
                 decimal carpan = magazaCarpanlari[magazalar[j].Ad];
-                decimal oynama = (((i * 7 + j * 13) % 9) - 4) / 100m;   // -%4 ile +%4 arası
+                decimal oynama = (((i * 7 + j * 13) % 17) - 8) / 100m;  // -%8 ile +%8 arası
                 decimal hamFiyat = urunBilgileri[i].Fiyat * (carpan + oynama);
                 decimal fiyat = Math.Floor(hamFiyat) + 0.90m;              // ...,90 TL ile biten fiyat
 

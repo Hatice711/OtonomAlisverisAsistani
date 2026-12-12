@@ -52,7 +52,7 @@ public class AsistanEkrani : XtraUserControl
 
         // Örnek istekler
         var ornekler = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White, Padding = new Padding(8, 4, 8, 0) };
-        foreach (var ornek in new[] { "300 TL ile kahvaltılık al", "200 TL ile temizlik malzemesi al", "Film gecesi için atıştırmalık al" })
+        foreach (var ornek in new[] { "500 TL ile kahvaltılık al", "250 TL ile temizlik malzemesi al", "Film gecesi için atıştırmalık al" })
         {
             var buton = new SimpleButton { Text = ornek, AutoSize = true, Height = 28 };
             buton.Click += (_, _) => { _istek.Text = ornek; _istek.Focus(); };
@@ -65,7 +65,7 @@ public class AsistanEkrani : XtraUserControl
         _strateji.Properties.Columns = 2;
         _strateji.EditValue = 0;
 
-        _istek.Properties.NullValuePrompt = "Mesajını yaz... (ör. 300 TL ile kahvaltılık alışveriş yap)";
+        _istek.Properties.NullValuePrompt = "Mesajını yaz... (ör. 500 TL ile kahvaltılık alışveriş yap)";
         _istek.Properties.Appearance.Font = new Font("Segoe UI", 11);
         _istek.Dock = DockStyle.Fill;
         _istek.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SorAsync(); } };
@@ -269,11 +269,20 @@ public class AsistanEkrani : XtraUserControl
         satir.Dispose();
     }
 
-    // Senin mesajların sağda, asistanınkiler solda
+    // Senin mesajların sağda, asistanınkiler solda.
+    // Pencere boyutu değişince balonlar da yeni genişliğe göre yeniden ölçülür.
     private void Hizala(Panel satir)
     {
         satir.Width = SatirGenisligi;
         bool benim = (bool)satir.Tag!;
+
+        var balon = satir.Controls[1];
+        int enFazlaGenislik = (int)(SatirGenisligi * 0.78);
+        var olcu = TextRenderer.MeasureText(balon.Text, balon.Font, new Size(enFazlaGenislik - 28, 0), TextFormatFlags.WordBreak);
+        balon.Size = new Size(olcu.Width + 30, olcu.Height + 20);
+        balon.Region = Yuvarlak(balon.Size, 16);
+        satir.Height = balon.Bottom + 4;
+
         foreach (Control parca in satir.Controls)
             parca.Left = benim ? satir.Width - parca.Width - 4 : 4;
     }
