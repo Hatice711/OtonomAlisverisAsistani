@@ -5,6 +5,7 @@ using AlisverisAsistani.Business.Services;
 using AlisverisAsistani.Entities;
 using AlisverisAsistani.UI.Yardimcilar;
 using DevExpress.Data;
+using DevExpress.Drawing;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -132,7 +133,12 @@ public class SiparislerEkrani : XtraUserControl
             AraToplam = k.AraToplam
         }).ToList();
 
-    // DevExpress yazdırma sistemiyle sipariş fişini PDF'e çevirir
+    // ---------------- PDF Fiş ----------------
+    // Market fişi görünümünde, DevExpress yazdırma sistemiyle (PrintingSystem) çizilir
+
+    private const float FisGenisligi = 480;   // fişin eni
+    private const float FisSolKenar = 100;    // sayfada ortalamak için soldan boşluk
+
     private void FisiPdfKaydet()
     {
         var siparis = SeciliSiparis ?? throw new IsKuraliException("Önce listeden bir sipariş seçin.");
@@ -145,52 +151,102 @@ public class SiparislerEkrani : XtraUserControl
         if (kaydet.ShowDialog(this) != DialogResult.OK)
             return;
 
-        decimal urunlerToplami = siparis.Sepet!.ToplamTutar;
-        decimal ekUcret = siparis.ToplamTutar - urunlerToplami;
-
         using var yazdirmaSistemi = new PrintingSystem();
-        var link = new PrintableComponentLink(yazdirmaSistemi)
-        {
-            Component = _detayTablosu,
-            Landscape = false
-        };
-
-        // Fişin üst kısmı: başlık ve sipariş bilgileri
-        link.CreateReportHeaderArea += (_, e) =>
-        {
-            e.Graph.BorderWidth = 0;
-            e.Graph.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-            e.Graph.DrawString("Otonom Alışveriş Asistanı - Sipariş Fişi", Color.FromArgb(0, 90, 180),
-                new RectangleF(0, 0, 700, 36), BorderSide.None);
-
-            e.Graph.Font = new Font("Segoe UI", 10);
-            string bilgi = $"Sipariş No: #{siparis.Id}\n" +
-                           $"Tarih: {siparis.OlusturmaTarihi:dd.MM.yyyy HH:mm}\n" +
-                           $"Müşteri: {AnaForm.AktifKullanici.AdSoyad}\n" +
-                           $"Ödeme: {(siparis.OdemeTuru == OdemeTuru.KrediKarti ? "Kredi kartı" : "Kapıda ödeme")}";
-            e.Graph.DrawString(bilgi, Color.Black, new RectangleF(0, 44, 700, 80), BorderSide.None);
-        };
-
-        // Fişin alt kısmı: toplamlar
-        link.CreateReportFooterArea += (_, e) =>
-        {
-            e.Graph.BorderWidth = 0;
-            e.Graph.Font = new Font("Segoe UI", 11);
-            string toplamlar = $"Ürünler toplamı: {urunlerToplami:N2} TL" +
-                               (ekUcret > 0 ? $"\nKapıda ödeme hizmet bedeli: {ekUcret:N2} TL" : "") +
-                               $"\nÖDENEN TUTAR: {siparis.ToplamTutar:N2} TL";
-            e.Graph.DrawString(toplamlar, Color.Black, new RectangleF(0, 16, 700, 70), BorderSide.None);
-
-            e.Graph.Font = new Font("Segoe UI", 8, FontStyle.Italic);
-            e.Graph.DrawString("Bu fiş bir ders projesi kapsamında oluşturulmuştur; fiyatlar temsilidir.",
-                Color.Gray, new RectangleF(0, 92, 700, 20), BorderSide.None);
-        };
-
+        var link = new Link(yazdirmaSistemi);
+        link.CreateDetailArea += (_, e) => FisiCiz(e.Graph, siparis);
         link.CreateDocument();
-        link.ExportToPdf(kaydet.FileName);
+        yazdirmaSistemi.ExportToPdf(kaydet.FileName);
 
         if (Mesaj.Onay("Fiş PDF olarak kaydedildi.\n\nŞimdi açılsın mı?"))
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(kaydet.FileName) { UseShellExecute = true });
+    }
+
+    private static void FisiCiz(BrickGraphics g, Siparis siparis)
+    {
+        g.BorderWidth = 0;
+        g.BackColor = Color.White;
+        float y = 0;
+
+        var baslik = new Font("Consolas", 15, FontStyle.Bold);
+        var normal = new Font("Consolas", 10);
+        var kucuk = new Font("Consolas", 8.5f);
+        var kalin = new Font("Consolas", 13, FontStyle.Bold);
+
+        // Üst kısım
+        Ortala(g, "OTONOM ALIŞVERİŞ", baslik, ref y, 26);
+        Ortala(g, "ASİSTANI", baslik, ref y, 30);
+        Ortala(g, "Akıllı alışverişin adresi", kucuk, ref y, 22);
+        Cizgi(g, ref y);
+
+        IkiYana(g, $"FİŞ NO: #{siparis.Id:D5}", siparis.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm"), normal, ref y);
+        Sola(g, $"MÜŞTERİ: {AnaForm.AktifKullanici.AdSoyad}", normal, ref y);
+        if (siparis.Sepet!.AsistanOlusturdu)
+            Sola(g, "* Bu sepet asistan tarafından hazırlandı", kucuk, ref y);
+        Cizgi(g, ref y);
+
+        // Ürünler: mağazaya göre gruplu
+        foreach (var magaza in siparis.Sepet.Kalemler.GroupBy(k => k.MagazaUrun!.Magaza!.Ad))
+        {
+            Sola(g, $"[ {magaza.Key.ToUpper()} ]", new Font("Consolas", 10, FontStyle.Bold), ref y);
+            foreach (var kalem in magaza)
+            {
+                Sola(g, kalem.MagazaUrun!.Urun!.Ad, normal, ref y);
+                IkiYana(g, $"   {kalem.Adet} x {kalem.BirimFiyat:N2}", $"{kalem.AraToplam:N2}", normal, ref y);
+            }
+            y += 4;
+        }
+        Cizgi(g, ref y);
+
+        // Toplamlar
+        decimal urunler = siparis.Sepet.ToplamTutar;
+        decimal ekUcret = siparis.ToplamTutar - urunler;
+        IkiYana(g, "ARA TOPLAM", $"{urunler:N2}", normal, ref y);
+        if (ekUcret > 0)
+            IkiYana(g, "HİZMET BEDELİ", $"{ekUcret:N2}", normal, ref y);
+        y += 4;
+        IkiYana(g, "TOPLAM", $"{siparis.ToplamTutar:N2} TL", kalin, ref y, 26);
+        Cizgi(g, ref y);
+
+        string odeme = siparis.OdemeTuru == OdemeTuru.KrediKarti ? "KREDİ KARTI" : "KAPIDA ÖDEME";
+        IkiYana(g, "ÖDEME ŞEKLİ", odeme, normal, ref y);
+        Cizgi(g, ref y);
+
+        // Alt kısım
+        y += 4;
+        Ortala(g, "Bizi tercih ettiğiniz için teşekkürler!", normal, ref y, 22);
+        Ortala(g, "Ders projesidir, fiyatlar temsilidir.", kucuk, ref y, 20);
+    }
+
+    // ---- Fiş çizim yardımcıları ----
+
+    private static void Ortala(BrickGraphics g, string yazi, Font font, ref float y, float yukseklik = 20)
+        => Yaz(g, yazi, font, DXStringAlignment.Center, FisSolKenar, FisGenisligi, ref y, yukseklik);
+
+    private static void Sola(BrickGraphics g, string yazi, Font font, ref float y, float yukseklik = 20)
+        => Yaz(g, yazi, font, DXStringAlignment.Near, FisSolKenar, FisGenisligi, ref y, yukseklik);
+
+    // Aynı satırda solda bir yazı, sağda bir yazı (ör. "ARA TOPLAM ........ 241,80")
+    private static void IkiYana(BrickGraphics g, string sol, string sag, Font font, ref float y, float yukseklik = 20)
+    {
+        float baslangic = y;
+        Yaz(g, sol, font, DXStringAlignment.Near, FisSolKenar, FisGenisligi * 0.55f, ref baslangic, yukseklik);
+        Yaz(g, sag, font, DXStringAlignment.Far, FisSolKenar + FisGenisligi * 0.55f, FisGenisligi * 0.45f, ref y, yukseklik);
+    }
+
+    private static void Cizgi(BrickGraphics g, ref float y)
+    {
+        y += 4;
+        Yaz(g, new string('-', 52), new Font("Consolas", 10), DXStringAlignment.Center, FisSolKenar, FisGenisligi, ref y, 16);
+        y += 4;
+    }
+
+    private static void Yaz(BrickGraphics g, string yazi, Font font, DXStringAlignment hiza,
+                            float x, float genislik, ref float y, float yukseklik)
+    {
+        g.Font = font;
+        g.StringFormat = new BrickStringFormat(hiza, DXStringAlignment.Center);
+        g.DrawString(yazi, Color.Black, new RectangleF(x, y, genislik, yukseklik), BorderSide.None);
+        y += yukseklik;
     }
 
     private static SimpleButton Buton(string yazi, Action islem, int genislik)

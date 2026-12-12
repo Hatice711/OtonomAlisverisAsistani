@@ -31,11 +31,12 @@ public class RaporEkrani : XtraUserControl
         cubuk.Controls.Add(yenile);
         cubuk.Controls.Add(pdf);
 
-        // İki grafik yan yana
-        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = true };
-        bolme.Panel1.Controls.Add(_kategoriGrafigi);
-        bolme.Panel2.Controls.Add(_magazaGrafigi);
-        Load += (_, _) => bolme.SplitterPosition = Width / 2;
+        // İki grafik yan yana, her biri ekranın yarısı
+        var bolme = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        bolme.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        bolme.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        bolme.Controls.Add(_kategoriGrafigi, 0, 0);
+        bolme.Controls.Add(_magazaGrafigi, 1, 0);
 
         Controls.Add(bolme);
         Controls.Add(_ozet);
