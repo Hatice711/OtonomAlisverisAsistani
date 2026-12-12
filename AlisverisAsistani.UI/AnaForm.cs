@@ -42,7 +42,7 @@ namespace AlisverisAsistani.UI
             _icerik.BringToFront();   // ribbon ile durum çubuğu arasındaki alanı doldursun
 
             // Uygulama açılınca ilk olarak asistan ekranı gelsin
-            EkranAc("Asistan", () => YapimAsamasinda("Asistan"));
+            AsistaniAc();
         }
 
         // ---------------- Ribbon menü ----------------
@@ -56,9 +56,9 @@ namespace AlisverisAsistani.UI
             // 1. sekme: Alışveriş
             var alisveris = SayfaEkle("Alışveriş");
             var grupAlisveris = GrupEkle(alisveris, "Alışveriş");
-            ButonEkle(grupAlisveris, "Asistan", "Find", () => EkranAc("Asistan", () => YapimAsamasinda("Asistan")));
-            ButonEkle(grupAlisveris, "Sepetim", "BO_Order", () => EkranAc("Sepetim", () => YapimAsamasinda("Sepetim")));
-            ButonEkle(grupAlisveris, "Siparişlerim", "BO_Sale", () => EkranAc("Siparişlerim", () => YapimAsamasinda("Siparişlerim")));
+            ButonEkle(grupAlisveris, "Asistan", "Find", AsistaniAc);
+            ButonEkle(grupAlisveris, "Sepetim", "BO_Order", SepetiAc);
+            ButonEkle(grupAlisveris, "Siparişlerim", "BO_Sale", () => EkranAc("Siparişlerim", () => new Ekranlar.SiparislerEkrani()));
 
             // 2. sekme: Katalog (yönetim ekranları)
             var katalog = SayfaEkle("Katalog");
@@ -70,7 +70,7 @@ namespace AlisverisAsistani.UI
             // 3. sekme: Raporlar
             var raporlar = SayfaEkle("Raporlar");
             var grupRapor = GrupEkle(raporlar, "Raporlar");
-            ButonEkle(grupRapor, "Harcama Raporu", "Chart", () => EkranAc("Harcama Raporu", () => YapimAsamasinda("Harcama Raporu")));
+            ButonEkle(grupRapor, "Harcama Raporu", "Chart", () => EkranAc("Harcama Raporu", () => new Ekranlar.RaporEkrani()));
 
             // 4. sekme: Geliştirici (sunumdan önce kaldırılabilir)
             var gelistirici = SayfaEkle("Geliştirici");
@@ -130,6 +130,10 @@ namespace AlisverisAsistani.UI
         }
 
         // ---------------- Ekran açma ----------------
+
+        // Diğer ekranlar da bunları çağırabilir (ör. asistandan "Sepetime Git")
+        public void AsistaniAc() => EkranAc("Asistan", () => new Ekranlar.AsistanEkrani());
+        public void SepetiAc() => EkranAc("Sepetim", () => new Ekranlar.SepetEkrani());
 
         private void EkranAc(string baslik, Func<Control> ekranOlustur)
         {
