@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Drawing.Drawing2D;
 using AlisverisAsistani.Business.AI;
 using AlisverisAsistani.Business.Exceptions;
 using AlisverisAsistani.Business.Services;
@@ -13,156 +13,175 @@ using DevExpress.XtraGrid.Views.Grid;
 
 namespace AlisverisAsistani.UI.Ekranlar;
 
-// Asistan ekranı: kullanıcı isteğini yazar, yapay zeka sepeti hazırlar
+// Asistan ekranı: solda mesaj balonlu sohbet, sağda asistanın hazırladığı sepet
 public class AsistanEkrani : XtraUserControl
 {
+    private static readonly Color ArkaPlan = Color.FromArgb(245, 247, 251);
+    private static readonly Color Mavi = Color.FromArgb(37, 99, 235);
+    private static readonly Color AcikGri = Color.FromArgb(232, 236, 242);
+
     private readonly AlisverisAsistaniServisi _asistan = new(new OllamaServisi());
     private readonly SepetServisi _sepetServisi = new();
+    private readonly string? _baslangicIstegi;
 
-    private readonly MemoEdit _istek = new() { Dock = DockStyle.Fill };
-    private readonly RadioGroup _strateji = new() { Width = 420, Height = 36 };
-    private readonly SimpleButton _sorButonu = new() { Text = "Asistana Sor", Width = 170, Height = 36 };
-    private readonly MarqueeProgressBarControl _bekleme = new() { Dock = DockStyle.Fill, Visible = false };
+    private readonly TextEdit _istek = new();
+    private readonly RadioGroup _strateji = new() { Size = new Size(600, 32) };
+    private readonly SimpleButton _sorButonu = new() { Text = "Gönder", Size = new Size(120, 38) };
 
-    private readonly MemoEdit _sohbet = new() { Dock = DockStyle.Fill };
+    private readonly FlowLayoutPanel _sohbet = new()
+    {
+        Dock = DockStyle.Fill,
+        AutoScroll = true,
+        FlowDirection = FlowDirection.TopDown,
+        WrapContents = false,
+        BackColor = Color.White,
+        Padding = new Padding(12)
+    };
+
     private readonly GridControl _sonucTablosu = new() { Dock = DockStyle.Fill };
     private readonly GridView _sonucGorunumu;
-    private readonly LabelControl _ozet = new();
-    private readonly SimpleButton _sepeteGit = new() { Text = "Sepetime Git  →", Width = 170, Height = 36, Enabled = false };
+    private readonly Label _ozet = new();
+    private readonly SimpleButton _sepeteGit = new() { Text = "Sepetime Git  →", Size = new Size(170, 38), Enabled = false };
 
-    public AsistanEkrani()
+    public AsistanEkrani(string? baslangicIstegi = null)
     {
-        // ---------- Üst bölüm: istek yazma ----------
-        var baslik = new LabelControl { Text = "Ne almak istiyorsunuz?" };
-        baslik.Appearance.Font = new Font("Segoe UI Semibold", 13);
+        _baslangicIstegi = baslangicIstegi;
 
-        _istek.Properties.NullValuePrompt = "Örnek: 300 TL ile kahvaltılık alışveriş yap";
-        _istek.Properties.Appearance.Font = new Font("Segoe UI", 11);
+        // ================= SOL: Sohbet =================
+        var sohbetBasligi = Baslik("Alışveriş Asistanı", "Ne almak istediğini yaz, bütçene uygun sepeti en ucuz mağazalardan hazırlayayım.");
 
-        var ornekler = new FlowLayoutPanel { Dock = DockStyle.Fill };
-        ornekler.Controls.Add(new LabelControl { Text = "Örnekler:", Padding = new Padding(0, 8, 6, 0) });
-        foreach (var ornek in new[]
-                 {
-                     "300 TL ile kahvaltılık alışveriş yap",
-                     "200 TL ile temizlik malzemesi al",
-                     "Film gecesi için atıştırmalık ve içecek al"
-                 })
+        // Örnek istekler
+        var ornekler = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White, Padding = new Padding(8, 4, 8, 0) };
+        foreach (var ornek in new[] { "300 TL ile kahvaltılık al", "200 TL ile temizlik malzemesi al", "Film gecesi için atıştırmalık al" })
         {
-            var buton = new SimpleButton { Text = ornek, AutoSize = true, Height = 30 };
-            buton.Click += (_, _) => _istek.Text = ornek;
+            var buton = new SimpleButton { Text = ornek, AutoSize = true, Height = 28 };
+            buton.Click += (_, _) => { _istek.Text = ornek; _istek.Focus(); };
             ornekler.Controls.Add(buton);
         }
 
+        // Alt kısım: strateji seçimi + mesaj yazma kutusu
         _strateji.Properties.Items.Add(new RadioGroupItem(0, "Her ürünü en ucuz mağazadan al"));
         _strateji.Properties.Items.Add(new RadioGroupItem(1, "Hepsini tek mağazadan al"));
         _strateji.Properties.Columns = 2;
         _strateji.EditValue = 0;
 
-        _sorButonu.Appearance.Font = new Font("Segoe UI Semibold", 10);
+        _istek.Properties.NullValuePrompt = "Mesajını yaz... (ör. 300 TL ile kahvaltılık alışveriş yap)";
+        _istek.Properties.Appearance.Font = new Font("Segoe UI", 11);
+        _istek.Dock = DockStyle.Fill;
+        _istek.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SorAsync(); } };
+
+        _sorButonu.Appearance.Font = new Font("Segoe UI Semibold", 10.5f);
+        _sorButonu.Dock = DockStyle.Right;
         _sorButonu.Click += async (_, _) => await SorAsync();
 
-        var altSatir = new FlowLayoutPanel { Dock = DockStyle.Fill };
-        altSatir.Controls.Add(_strateji);
-        altSatir.Controls.Add(_sorButonu);
+        var yazmaSatiri = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
+        yazmaSatiri.Controls.Add(_istek);
+        yazmaSatiri.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 8, BackColor = Color.White });
+        yazmaSatiri.Controls.Add(_sorButonu);
 
-        var ust = new TableLayoutPanel { Dock = DockStyle.Top, Height = 250, ColumnCount = 1, Padding = new Padding(12, 8, 12, 4) };
-        ust.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        ust.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
-        ust.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-        ust.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        ust.RowStyles.Add(new RowStyle(SizeType.Absolute, 16));
-        ust.Controls.Add(baslik, 0, 0);
-        ust.Controls.Add(_istek, 0, 1);
-        ust.Controls.Add(ornekler, 0, 2);
-        ust.Controls.Add(altSatir, 0, 3);
-        ust.Controls.Add(_bekleme, 0, 4);
+        var altBolum = new Panel { Dock = DockStyle.Bottom, Height = 96, BackColor = Color.White, Padding = new Padding(12, 6, 12, 10) };
+        altBolum.Controls.Add(yazmaSatiri);
+        var stratejiSatiri = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
+        stratejiSatiri.Controls.Add(_strateji);
+        altBolum.Controls.Add(stratejiSatiri);
 
-        // ---------- Sol: sohbet geçmişi ----------
-        _sohbet.Properties.ReadOnly = true;
-        _sohbet.Properties.Appearance.Font = new Font("Segoe UI", 10.5f);
+        var solKart = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+        solKart.Controls.Add(_sohbet);
+        solKart.Controls.Add(ornekler);
+        solKart.Controls.Add(sohbetBasligi);
+        solKart.Controls.Add(altBolum);
+        _sohbet.BringToFront();
 
-        var sohbetBasligi = new LabelControl { Text = "Sohbet", Dock = DockStyle.Top, Padding = new Padding(4, 6, 0, 6) };
-        sohbetBasligi.Appearance.Font = new Font("Segoe UI Semibold", 11);
-
-        // ---------- Sağ: asistanın hazırladığı sepet ----------
+        // ================= SAĞ: Hazırlanan sepet =================
         _sonucGorunumu = new GridView(_sonucTablosu);
         _sonucTablosu.MainView = _sonucGorunumu;
         _sonucGorunumu.OptionsBehavior.Editable = false;
         _sonucGorunumu.OptionsView.ShowGroupPanel = false;
         _sonucGorunumu.OptionsView.ShowFooter = true;
 
-        var sonucBasligi = new LabelControl { Text = "Asistanın hazırladığı sepet", Dock = DockStyle.Top, Padding = new Padding(4, 6, 0, 6) };
-        sonucBasligi.Appearance.Font = new Font("Segoe UI Semibold", 11);
+        var sepetBasligi = Baslik("Hazırlanan Sepet", "Asistanın seçtiği ürünler ve en ucuz oldukları mağazalar");
 
-        _ozet.Appearance.Font = new Font("Segoe UI", 11);
-        _ozet.Padding = new Padding(0, 8, 20, 0);
+        _ozet.Font = new Font("Segoe UI Semibold", 11);
+        _ozet.ForeColor = Color.FromArgb(31, 41, 55);
+        _ozet.Dock = DockStyle.Fill;
+        _ozet.TextAlign = ContentAlignment.MiddleLeft;
+        _ozet.Text = "Henüz sepet hazırlanmadı.";
+
+        _sepeteGit.Appearance.Font = new Font("Segoe UI Semibold", 10.5f);
+        _sepeteGit.Dock = DockStyle.Right;
         _sepeteGit.Click += (_, _) => (FindForm() as AnaForm)?.SepetiAc();
 
-        var sonucAlt = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(4) };
-        sonucAlt.Controls.Add(_ozet);
-        sonucAlt.Controls.Add(_sepeteGit);
+        var sagAlt = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Color.White, Padding = new Padding(12, 10, 12, 10) };
+        sagAlt.Controls.Add(_ozet);
+        sagAlt.Controls.Add(_sepeteGit);
 
-        var bolme = new SplitContainerControl
-        {
-            Dock = DockStyle.Fill,
-            FixedPanel = SplitFixedPanel.Panel1,
-            SplitterPosition = 560
-        };
-        bolme.Panel1.Controls.Add(_sohbet);
-        bolme.Panel1.Controls.Add(sohbetBasligi);
-        _sohbet.BringToFront();
-
-        bolme.Panel2.Controls.Add(_sonucTablosu);
-        bolme.Panel2.Controls.Add(sonucBasligi);
-        bolme.Panel2.Controls.Add(sonucAlt);
+        var sagKart = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+        sagKart.Controls.Add(_sonucTablosu);
+        sagKart.Controls.Add(sepetBasligi);
+        sagKart.Controls.Add(sagAlt);
         _sonucTablosu.BringToFront();
 
-        Controls.Add(bolme);
-        Controls.Add(ust);
-        bolme.BringToFront();
+        // ================= İki kart yan yana =================
+        var duzen = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, BackColor = ArkaPlan, Padding = new Padding(16) };
+        duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        duzen.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        solKart.Margin = new Padding(0, 0, 8, 0);
+        sagKart.Margin = new Padding(8, 0, 0, 0);
+        duzen.Controls.Add(solKart, 0, 0);
+        duzen.Controls.Add(sagKart, 1, 0);
+        Controls.Add(duzen);
 
-        SohbeteYaz("Asistan", "Merhaba! Ne almak istediğinizi yazın, bütçenize uygun sepeti en ucuz mağazalardan ben hazırlayayım.");
+        _sohbet.Resize += (_, _) => { foreach (Panel satir in _sohbet.Controls) Hizala(satir); };
+
+        Load += async (_, _) =>
+        {
+            MesajEkle("Merhaba! Ne almak istediğini yaz, bütçene uygun sepeti en ucuz mağazalardan ben hazırlayayım.", benim: false);
+            if (!string.IsNullOrWhiteSpace(_baslangicIstegi))
+            {
+                _istek.Text = _baslangicIstegi;
+                await SorAsync();
+            }
+        };
     }
+
+    // ---------------- Asistana sorma ----------------
 
     private async Task SorAsync()
     {
         string istek = _istek.Text.Trim();
-        if (istek.Length == 0)
-        {
-            Mesaj.Uyari("Lütfen asistana ne almak istediğinizi yazın.");
+        if (istek.Length == 0 || !_sorButonu.Enabled)
             return;
-        }
 
-        // Kullanıcının seçimine göre strateji nesnesi (çok biçimlilik)
         IMagazaSecimStratejisi strateji = (int)_strateji.EditValue == 1
             ? new TekMagazaStratejisi()
             : new EnUcuzMagazaStratejisi();
 
-        SohbeteYaz("Siz", istek);
+        MesajEkle(istek, benim: true);
+        _istek.Text = "";
+        var dusunuyor = MesajEkle("Düşünüyorum, ürünlere ve fiyatlara bakıyorum...", benim: false, soluk: true);
         Yukleniyor(true);
 
         try
         {
             var sonuc = await _asistan.SepetOlusturAsync(AnaForm.AktifKullanici.Id, istek, strateji);
+            MesajiSil(dusunuyor);
 
-            SohbeteYaz("Asistan", sonuc.Aciklama);
+            MesajEkle(sonuc.Aciklama, benim: false);
             if (sonuc.Cikarilanlar.Count > 0)
-                SohbeteYaz("Asistan", $"Bütçenize ({sonuc.Butce:N2} TL) sığması için şunları çıkardım: {string.Join(", ", sonuc.Cikarilanlar)}.");
+                MesajEkle($"Bütçene ({sonuc.Butce:N2} TL) sığması için şunları çıkardım: {string.Join(", ", sonuc.Cikarilanlar)}.", benim: false);
             if (sonuc.Bulunamayanlar.Count > 0)
-                SohbeteYaz("Asistan", $"Şu ürünleri stokta bulamadım: {string.Join(", ", sonuc.Bulunamayanlar)}.");
+                MesajEkle($"Şu ürünleri stokta bulamadım: {string.Join(", ", sonuc.Bulunamayanlar)}.", benim: false);
 
             SonucuGoster(sonuc);
         }
-        catch (YapayZekaException ex)
+        catch (Exception ex) when (ex is YapayZekaException or IsKuraliException)
         {
-            SohbeteYaz("Asistan", "⚠ " + ex.Message);
-        }
-        catch (IsKuraliException ex)
-        {
-            SohbeteYaz("Asistan", "⚠ " + ex.Message);
+            MesajiSil(dusunuyor);
+            MesajEkle("Üzgünüm, bir sorun oldu: " + ex.Message, benim: false);
         }
         catch (Exception ex)
         {
+            MesajiSil(dusunuyor);
             Mesaj.Hata("Beklenmeyen bir hata oluştu:\n" + ex.Message);
         }
         finally
@@ -185,27 +204,101 @@ public class AsistanEkrani : XtraUserControl
         var araToplamSutunu = _sonucGorunumu.Columns[nameof(SonucSatiri.AraToplam)];
         if (araToplamSutunu != null && araToplamSutunu.Summary.Count == 0)
             araToplamSutunu.Summary.Add(SummaryItemType.Sum, nameof(SonucSatiri.AraToplam), "Toplam: {0:N2} TL");
-
         _sonucGorunumu.BestFitColumns();
 
         decimal tasarruf = _sepetServisi.TasarrufHesapla(_sepetServisi.AktifSepetiGetir(AnaForm.AktifKullanici.Id));
-        _ozet.Text = $"Toplam: {sonuc.Toplam:N2} TL   •   Bütçe: {sonuc.Butce:N2} TL   •   Tasarruf: {tasarruf:N2} TL";
+        _ozet.Text = $"Toplam {sonuc.Toplam:N2} TL   •   Bütçe {sonuc.Butce:N2} TL   •   Tasarruf {tasarruf:N2} TL";
         _sepeteGit.Enabled = sonuc.Secimler.Count > 0;
-    }
-
-    private void SohbeteYaz(string kim, string mesaj)
-    {
-        _sohbet.Text += $"[{DateTime.Now:HH:mm}] {kim}:{Environment.NewLine}{mesaj}{Environment.NewLine}{Environment.NewLine}";
-        _sohbet.SelectionStart = _sohbet.Text.Length;
-        _sohbet.ScrollToCaret();
     }
 
     private void Yukleniyor(bool durum)
     {
-        _bekleme.Visible = durum;
         _sorButonu.Enabled = !durum;
-        _sorButonu.Text = durum ? "Düşünüyor..." : "Asistana Sor";
-        Cursor = durum ? Cursors.WaitCursor : Cursors.Default;
+        _istek.Enabled = !durum;
+        _sorButonu.Text = durum ? "Bekle..." : "Gönder";
+    }
+
+    // ---------------- Mesaj balonları ----------------
+
+    private int SatirGenisligi => Math.Max(200, _sohbet.ClientSize.Width - _sohbet.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth);
+
+    private Panel MesajEkle(string mesaj, bool benim, bool soluk = false)
+    {
+        var yaziTipi = new Font("Segoe UI", 10.5f, soluk ? FontStyle.Italic : FontStyle.Regular);
+        int enFazlaGenislik = (int)(SatirGenisligi * 0.78);
+        var olcu = TextRenderer.MeasureText(mesaj, yaziTipi, new Size(enFazlaGenislik - 28, 0), TextFormatFlags.WordBreak);
+
+        var balon = new Label
+        {
+            Text = mesaj,
+            Font = yaziTipi,
+            AutoSize = false,
+            Size = new Size(olcu.Width + 30, olcu.Height + 20),
+            Padding = new Padding(12, 9, 12, 9),
+            BackColor = benim ? Mavi : AcikGri,
+            ForeColor = benim ? Color.White : (soluk ? Color.Gray : Color.FromArgb(31, 41, 55))
+        };
+        balon.Region = Yuvarlak(balon.Size, 16);
+
+        string kim = benim ? "Sen" : "Asistan";
+        var bilgiYaziTipi = new Font("Segoe UI", 8.5f);
+        var bilgi = new Label
+        {
+            Text = $"{kim}  •  {DateTime.Now:HH:mm}",
+            Font = bilgiYaziTipi,
+            ForeColor = Color.Gray,
+            AutoSize = false,
+            Size = TextRenderer.MeasureText($"{kim}  •  {DateTime.Now:HH:mm}", bilgiYaziTipi) + new Size(6, 2),
+            Top = 0
+        };
+        balon.Top = bilgi.Height + 2;
+
+        var satir = new Panel { Height = balon.Bottom + 4, Margin = new Padding(0, 2, 0, 8), Tag = benim, BackColor = Color.White };
+        satir.Controls.Add(bilgi);
+        satir.Controls.Add(balon);
+        Hizala(satir);
+
+        _sohbet.Controls.Add(satir);
+        _sohbet.ScrollControlIntoView(satir);
+        return satir;
+    }
+
+    private void MesajiSil(Panel satir)
+    {
+        _sohbet.Controls.Remove(satir);
+        satir.Dispose();
+    }
+
+    // Senin mesajların sağda, asistanınkiler solda
+    private void Hizala(Panel satir)
+    {
+        satir.Width = SatirGenisligi;
+        bool benim = (bool)satir.Tag!;
+        foreach (Control parca in satir.Controls)
+            parca.Left = benim ? satir.Width - parca.Width - 4 : 4;
+    }
+
+    // ---------------- Görsel yardımcılar ----------------
+
+    private static Panel Baslik(string baslik, string aciklama)
+    {
+        var panel = new Panel { Dock = DockStyle.Top, Height = 80, BackColor = Color.White, Padding = new Padding(16, 10, 16, 6) };
+        var alt = new Label { Text = aciklama, Dock = DockStyle.Top, Height = 24, Font = new Font("Segoe UI", 9.5f), ForeColor = Color.Gray };
+        var ust = new Label { Text = baslik, Dock = DockStyle.Top, Height = 36, Font = new Font("Segoe UI Semibold", 14), ForeColor = Color.FromArgb(17, 24, 39) };
+        panel.Controls.Add(alt);
+        panel.Controls.Add(ust);
+        return panel;
+    }
+
+    private static Region Yuvarlak(Size boyut, int yaricap)
+    {
+        var yol = new GraphicsPath();
+        yol.AddArc(0, 0, yaricap, yaricap, 180, 90);
+        yol.AddArc(boyut.Width - yaricap, 0, yaricap, yaricap, 270, 90);
+        yol.AddArc(boyut.Width - yaricap, boyut.Height - yaricap, yaricap, yaricap, 0, 90);
+        yol.AddArc(0, boyut.Height - yaricap, yaricap, yaricap, 90, 90);
+        yol.CloseFigure();
+        return new Region(yol);
     }
 
     private class SonucSatiri

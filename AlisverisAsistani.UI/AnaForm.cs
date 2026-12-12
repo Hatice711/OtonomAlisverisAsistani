@@ -41,8 +41,8 @@ namespace AlisverisAsistani.UI
             Controls.Add(_icerik);
             _icerik.BringToFront();   // ribbon ile durum çubuğu arasındaki alanı doldursun
 
-            // Uygulama açılınca ilk olarak asistan ekranı gelsin
-            AsistaniAc();
+            // Uygulama açılınca karşılama ana sayfası gelsin
+            AnaSayfayiAc();
         }
 
         // ---------------- Ribbon menü ----------------
@@ -52,25 +52,28 @@ namespace AlisverisAsistani.UI
             ribbon.Pages.Clear();
             ribbon.ShowApplicationButton = DefaultBoolean.False;
             ribbon.ToolbarLocation = RibbonQuickAccessToolbarLocation.Hidden;
+            ribbon.RibbonStyle = RibbonControlStyle.OfficeUniversal;   // modern, tek satırlık sade menü
+            ribbon.ShowExpandCollapseButton = DefaultBoolean.False;
 
             // 1. sekme: Alışveriş
             var alisveris = SayfaEkle("Alışveriş");
             var grupAlisveris = GrupEkle(alisveris, "Alışveriş");
-            ButonEkle(grupAlisveris, "Asistan", "Find", AsistaniAc);
+            ButonEkle(grupAlisveris, "Ana Sayfa", "Home", AnaSayfayiAc);
+            ButonEkle(grupAlisveris, "Asistan", "Find", () => AsistaniAc());
             ButonEkle(grupAlisveris, "Sepetim", "BO_Order", SepetiAc);
-            ButonEkle(grupAlisveris, "Siparişlerim", "BO_Sale", () => EkranAc("Siparişlerim", () => new Ekranlar.SiparislerEkrani()));
+            ButonEkle(grupAlisveris, "Siparişlerim", "BO_Sale", SiparisleriAc);
 
             // 2. sekme: Katalog (yönetim ekranları)
             var katalog = SayfaEkle("Katalog");
             var grupKatalog = GrupEkle(katalog, "Katalog Yönetimi");
-            ButonEkle(grupKatalog, "Ürünler", "BO_Product", () => EkranAc("Ürünler", () => new Ekranlar.UrunlerEkrani()));
+            ButonEkle(grupKatalog, "Ürünler", "BO_Product", UrunleriAc);
             ButonEkle(grupKatalog, "Kategoriler", "BO_Category", () => EkranAc("Kategoriler", () => new Ekranlar.KategorilerEkrani()));
             ButonEkle(grupKatalog, "Mağazalar", "BO_Address", () => EkranAc("Mağazalar", () => new Ekranlar.MagazalarEkrani()));
 
             // 3. sekme: Raporlar
             var raporlar = SayfaEkle("Raporlar");
             var grupRapor = GrupEkle(raporlar, "Raporlar");
-            ButonEkle(grupRapor, "Harcama Raporu", "Chart", () => EkranAc("Harcama Raporu", () => new Ekranlar.RaporEkrani()));
+            ButonEkle(grupRapor, "Harcama Raporu", "Chart", RaporuAc);
 
             // 4. sekme: Geliştirici (sunumdan önce kaldırılabilir)
             var gelistirici = SayfaEkle("Geliştirici");
@@ -96,7 +99,7 @@ namespace AlisverisAsistani.UI
         {
             var buton = new BarButtonItem(ribbon.Manager, baslik)
             {
-                RibbonStyle = RibbonItemStyles.Large
+                RibbonStyle = RibbonItemStyles.SmallWithText   // simge + yazı yan yana
             };
             buton.ImageOptions.ImageUri.Uri = ikon;   // DevExpress'in hazır simge galerisinden
             buton.ItemClick += (_, _) => tiklaninca();
@@ -132,8 +135,12 @@ namespace AlisverisAsistani.UI
         // ---------------- Ekran açma ----------------
 
         // Diğer ekranlar da bunları çağırabilir (ör. asistandan "Sepetime Git")
-        public void AsistaniAc() => EkranAc("Asistan", () => new Ekranlar.AsistanEkrani());
+        public void AnaSayfayiAc() => EkranAc("Ana Sayfa", () => new Ekranlar.AnaSayfaEkrani());
+        public void AsistaniAc(string? istek = null) => EkranAc("Asistan", () => new Ekranlar.AsistanEkrani(istek));
         public void SepetiAc() => EkranAc("Sepetim", () => new Ekranlar.SepetEkrani());
+        public void SiparisleriAc() => EkranAc("Siparişlerim", () => new Ekranlar.SiparislerEkrani());
+        public void UrunleriAc() => EkranAc("Ürünler", () => new Ekranlar.UrunlerEkrani());
+        public void RaporuAc() => EkranAc("Harcama Raporu", () => new Ekranlar.RaporEkrani());
 
         private void EkranAc(string baslik, Func<Control> ekranOlustur)
         {
