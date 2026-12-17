@@ -101,6 +101,22 @@ Arayüz veritabanına doğrudan erişmez; her istek iş katmanından geçer.
 
 ---
 
+## 💿 Setup ile Kurulum
+
+Uygulama, kaynak kodu derlemeden de kurulabilir:
+
+1. `Kurulum/Cikti/OtonomAlisverisAsistani_Setup.exe` dosyasını indirip çalıştırın.
+2. Kurulum yardımcısındaki adımları takip edin (yönetici izni gerekmez, masaüstü kısayolu oluşturulabilir).
+3. Gereksinimler: .NET 10 Desktop Runtime, SQL Server Express LocalDB, yapay zekâ için Ollama + `qwen2.5:7b`.
+
+Setup dosyası, `Kurulum/OtonomAlisverisAsistani.iss` betiğinin Inno Setup 7 ile derlenmesiyle oluşturulmuştur.
+
+## 📄 Proje Raporu
+
+Proje raporu repoda **[Proje_Raporu.pdf](Proje_Raporu.pdf)** (Word hâli: `Proje_Raporu.docx`) olarak bulunmaktadır.
+
+---
+
 ## 📁 Klasör Yapısı
 
 ```

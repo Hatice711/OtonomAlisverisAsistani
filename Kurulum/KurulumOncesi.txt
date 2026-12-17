@@ -1,0 +1,20 @@
+﻿OTONOM ALIŞVERİŞ ASİSTANI - KURULUM ÖNCESİ
+
+Uygulamanın çalışması için bilgisayarda şunlar bulunmalıdır:
+
+1. .NET 10 Desktop Runtime (Windows, x64)
+   https://dotnet.microsoft.com/download/dotnet/10.0
+
+2. SQL Server Express LocalDB
+   Visual Studio ile birlikte kurulur. Yoksa SQL Server Express
+   kurulumunda "LocalDB" seçeneği ile kurulabilir.
+   Veritabanı ve örnek veriler uygulama ilk açıldığında
+   otomatik olarak oluşturulur.
+
+3. Yapay zekâ asistanı için Ollama ve qwen2.5:7b modeli
+   https://ollama.com adresinden Ollama kurulduktan sonra
+   komut satırında şu komut çalıştırılır:
+   ollama pull qwen2.5:7b
+
+Not: Ollama kurulu değilse uygulamanın diğer bölümleri
+(katalog, sepet, sipariş, rapor) çalışmaya devam eder.
